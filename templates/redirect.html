@@ -24,20 +24,32 @@
         // protects against unknown schemes.
       }
 
-      // whitelist "safe" URL and URI schemes, and warn for others
-      safe_regexp = /^(ftps?|https?):\/\/|(about|geo|mailto):/i;
-      var link = document.createElement('a');
-      link.href = urlhash;
-      link.appendChild(document.createTextNode(urlhash));
-      h3 = document.createElement('h3');
-      h3.appendChild(link);
+      // Allow-list of safe URL schemes. The scheme is taken from a strict
+      // parse (new URL) rather than a regex, so URLs such as
+      // "javascript:...//mailto:" can't smuggle a script URL past the check.
+      var safe_protocols = ['http:', 'https:', 'ftp:', 'ftps:', 'mailto:', 'geo:', 'about:'];
+      var parsed = null;
+      try {
+        parsed = new URL(urlhash);
+      } catch (e) {
+        parsed = null;
+      }
+      var is_safe = parsed !== null && safe_protocols.indexOf(parsed.protocol) !== -1;
 
-      if (!safe_regexp.test(urlhash)) {
-        the_content.innerHTML = '<h4>Unknown URI scheme &ndash; possible XSS attempt?</h4>' +
-          '<h4>Proceed with caution:</h4>';
+      var h3 = document.createElement('h3');
+      if (is_safe) {
+        var link = document.createElement('a');
+        link.href = parsed.href;
+        link.appendChild(document.createTextNode(urlhash));
+        h3.appendChild(link);
+        the_content.innerHTML = '<h4>Referer protection &ndash; Click to visit this external link:</h4>';
         the_content.append(h3);
       } else {
-        the_content.innerHTML = '<h4>Referer protection &ndash; Click to visit this external link:</h4>';
+        // Never turn an unknown scheme into a clickable link (javascript:,
+        // data:, vbscript:, ...). Show it as plain text only.
+        h3.appendChild(document.createTextNode(urlhash));
+        the_content.innerHTML = '<h4>Unknown URI scheme &ndash; possible XSS attempt?</h4>' +
+          '<h4>This link has not been made clickable.</h4>';
         the_content.append(h3);
       }
     } else {
